@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Buscaminas CRIS</title>
+
+<style>
+
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:Arial,Helvetica,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+
+body{
+  overflow:hidden;
+  background:
+    radial-gradient(circle at top,#2a0038 0%,#120018 35%,#050008 70%,#000 100%);
+  color:#ddd;
+  touch-action:manipulation;
+}
+
+/* EFECTO RE6 */
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(180,0,255,0.035) 0px,
+      rgba(180,0,255,0.035) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  pointer-events:none;
+}
+
+body::after{
+  content:"";
+  position:fixed;
+  inset:0;
+  background:
+    radial-gradient(circle at 50% 0%,
+    rgba(190,0,255,0.08),
+    transparent 60%);
+  pointer-events:none;
+}
+
+/* NIEBLA */
+.fog{
+  position:fixed;
+  top:-50%;
+  left:-50%;
+  width:200%;
+  height:200%;
+  pointer-events:none;
+  z-index:-1;
+}
+
+.fog1{
+  background:
+    radial-gradient(circle at 20% 30%, rgba(180,0,255,0.12), transparent 60%),
+    radial-gradient(circle at 70% 60%, rgba(255,255,255,0.05), transparent 70%);
+  animation:fogMove1 40s linear infinite;
+}
+
+.fog2{
+  background:
+    radial-gradient(circle at 60% 20%, rgba(120,0,255,0.12), transparent 60%),
+    radial-gradient(circle at 30% 80%, rgba(200,0,255,0.05), transparent 70%);
+  animation:fogMove2 70s linear infinite;
+}
+
+@keyframes fogMove1{
+  from{transform:translate(0,0);}
+  to{transform:translate(-20%,-10%);}
+}
+
+@keyframes fogMove2{
+  from{transform:translate(0,0);}
+  to{transform:translate(20%,-20%);}
+}
+
+/* MENU */
+#menu{
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  height:100vh;
+  padding:20px;
+}
+
+.menu-box{
+  background:rgba(10,10,18,0.95);
+  padding:25px;
+  border-radius:18px;
+  width:100%;
+  max-width:360px;
+  text-align:center;
+  border:1px solid #6f00ff;
+
+  box-shadow:
+    0 0 35px rgba(162,0,255,0.45),
+    inset 0 0 20px rgba(183,0,255,0.1);
+
+  backdrop-filter:blur(4px);
+}
+
+h1{
+  color:#cf7cff;
+  letter-spacing:2px;
+  margin-bottom:20px;
+  font-size:30px;
+
+  text-shadow:
+    0 0 10px #b400ff,
+    0 0 20px #7000ff,
+    0 0 35px rgba(180,0,255,0.5);
+}
+
+/* BOTONES */
+button{
+  width:100%;
+  padding:14px;
+  margin:6px 0;
+  border:none;
+  border-radius:12px;
+  cursor:pointer;
+  color:#ddd;
+  font-weight:bold;
+  letter-spacing:1px;
+  font-size:15px;
+
+  background:
+    linear-gradient(180deg,#2d1a40,#13081f);
+
+  border:1px solid #6a00ff;
+
+  transition:0.2s;
+
+  box-shadow:
+    inset 0 0 10px rgba(180,0,255,0.1),
+    0 0 12px rgba(180,0,255,0.2);
+}
+
+button:active{
+  transform:scale(0.96);
+}
+
+.diff-box{
+  display:flex;
+  gap:6px;
+}
+
+.diff-btn{
+  flex:1;
+}
+
+.diff-btn.active{
+  background:
+    linear-gradient(180deg,#a000ff,#4c0080);
+
+  box-shadow:
+    0 0 18px #b400ff,
+    inset 0 0 12px rgba(255,255,255,0.08);
+}
+
+.info{
+  margin-top:14px;
+  font-size:13px;
+  line-height:1.7;
+  text-align:left;
+  color:#ae9cc7;
+  border-top:1px solid rgba(130,0,255,0.3);
+  padding-top:12px;
+}
+
+/* GAME */
+#game{
+  display:none;
+  flex-direction:column;
+  align-items:center;
+  width:100%;
+  height:100vh;
+  padding:10px;
+}
+
+/* HUD */
+#topbar{
+  display:flex;
+  justify-content:center;
+  gap:8px;
+  margin-bottom:10px;
+  flex-wrap:wrap;
+  width:100%;
+}
+
+.hud-box{
+  background:
+    linear-gradient(180deg,#1d1029,#0a0610);
+
+  padding:8px 10px;
+  border-radius:10px;
+  min-width:70px;
+  text-align:center;
+
+  border:1px solid #5d00cc;
+
+  color:#d58cff;
+  font-weight:bold;
+  font-size:13px;
+
+  box-shadow:
+    0 0 12px rgba(180,0,255,0.22),
+    inset 0 0 10px rgba(180,0,255,0.08);
+}
+
+.sound-btn{
+  width:auto;
+  padding:8px 12px;
+  background:#0b0710;
+  color:#d58cff;
+  border:1px solid #7b00ff;
+}
+
+/* GRID */
+#boardWrapper{
+  width:100%;
+  overflow:auto;
+  display:flex;
+  justify-content:center;
+  padding-bottom:20px;
+}
+
+#grid{
+  display:grid;
+  gap:3px;
+  padding:10px;
+  border-radius:16px;
+
+  background:
+    linear-gradient(180deg,#16091f,#050108);
+
+  border:1px solid #5f00d9;
+
+  box-shadow:
+    0 0 25px rgba(180,0,255,0.25),
+    inset 0 0 20px rgba(180,0,255,0.08);
+}
+
+/* CELDAS */
+.cell{
+  width:34px;
+  height:34px;
+
+  background:
+    linear-gradient(180deg,#311b47,#12081f);
+
+  border-radius:7px;
+
+  border:1px solid #5200a3;
+
+  display:flex;
+  justify-content:center;
+  align-items:center;
+
+  cursor:pointer;
+
+  color:#d78cff;
+  font-weight:bold;
+  font-size:15px;
+
+  transition:0.15s;
+
+  user-select:none;
+
+  box-shadow:
+    inset 0 0 10px rgba(180,0,255,0.08),
+    0 0 5px rgba(0,0,0,0.8);
+}
+
+.cell:active{
+  transform:scale(0.92);
+}
+
+.revealed{
+  background:
+    linear-gradient(180deg,#cdb6ff,#8c6bc7);
+
+  color:black;
+
+  border:1px solid #a56cff;
+}
+
+.mine{
+  background:
+    radial-gradient(circle,#d100ff,#550066) !important;
+
+  color:white;
+
+  box-shadow:
+    0 0 22px #c000ff,
+    inset 0 0 12px rgba(255,255,255,0.12);
+}
+
+@keyframes virusGlow{
+
+  from{
+    transform:scale(1);
+    filter:brightness(1);
+  }
+
+  to{
+    transform:scale(1.08);
+    filter:brightness(1.5);
+  }
+}
+
+@keyframes winPop{
+  0%{
+    transform:scale(0.5);
+    opacity:0;
+  }
+
+  100%{
+    transform:scale(1);
+    opacity:1;
+  }
+}
+
+@keyframes losePop{
+  0%{
+    transform:scale(1.3);
+    opacity:0;
+  }
+
+  100%{
+    transform:scale(1);
+    opacity:1;
+  }
+}
+
+/* MOBILE */
+@media(max-width:600px){
+
+  h1{
+    font-size:25px;
+  }
+
+  .cell{
+    width:30px;
+    height:30px;
+    font-size:13px;
+  }
+
+  .hud-box{
+    min-width:62px;
+    font-size:12px;
+    padding:7px;
+  }
+
+  button{
+    font-size:14px;
+  }
+}
+
+</style>
+</head>
+
+<body>
+
+<audio id="bgMusic" loop>
+  <source src="https://cdn.pixabay.com/audio/2022/03/15/audio_115b9b9c6d.mp3">
+</audio>
+
+<audio id="explosionSound">
+  <source src="https://cdn.pixabay.com/download/audio/2021/08/04/audio_12b0c7443c.mp3?filename=explosion-6081.mp3">
+</audio>
+
+<audio id="winSound">
+  <source src="https://cdn.pixabay.com/download/audio/2022/03/10/audio_c8c8f5d8ab.mp3?filename=success-1-6297.mp3">
+</audio>
+
+<audio id="loseSound">
+  <source src="https://cdn.pixabay.com/download/audio/2021/08/04/audio_bb630cc098.mp3?filename=game-over-arcade-6435.mp3">
+</audio>
+
+<div class="fog fog1"></div>
+<div class="fog fog2"></div>
+
+<!-- MENU -->
+<div id="menu">
+
+  <div class="menu-box">
+
+    <h1>☣ BUSCAMINAS LEO</h1>
+
+    <button onclick="startGame()">
+      ▶ INICIAR MISIÓN
+    </button>
+
+    <div class="diff-box">
+
+      <button class="diff-btn active"
+      onclick="setDiff('easy',this)">
+        FÁCIL
+      </button>
+
+      <button class="diff-btn"
+      onclick="setDiff('medium',this)">
+        MEDIO
+      </button>
+
+      <button class="diff-btn"
+      onclick="setDiff('hard',this)">
+        DIFÍCIL
+      </button>
+
+    </div>
+
+    <div class="info">
+      ► Toque normal = revelar<br>
+      ► Mantener presionado = bandera 🚩<br>
+      ► Evita las zonas infectadas ☣
+    </div>
+
+  </div>
+
+</div>
+
+<!-- GAME -->
+<div id="game">
+
+  <div id="topbar">
+
+    <div class="hud-box">
+      ⏱ <span id="timeHUD">0</span>
+    </div>
+
+    <div class="hud-box">
+      ☣ <span id="minesHUD">0 / 0</span>
+    </div>
+
+    <div class="hud-box">
+      🎯 <span id="attemptsHUD">0</span>
+    </div>
+
+    <div class="hud-box">
+      🖱 <span id="clicksHUD">0</span>
+    </div>
+
+    <div class="hud-box">
+      🚩 <span id="flagsHUD">0</span>
+    </div>
+
+    <button class="sound-btn"
+    onclick="toggleSound()"
+    id="soundBtn">
+      🔊
+    </button>
+
+  </div>
+
+  <div id="boardWrapper">
+    <div id="grid"></div>
+  </div>
+
+</div>
+
+<script>
+
+const music=document.getElementById("bgMusic");
+const explosionSound=document.getElementById("explosionSound");
+const winSound=document.getElementById("winSound");
+const loseSound=document.getElementById("loseSound");
+
+music.volume=0.3;
+
+let soundOn=true;
+
+function toggleSound(){
+
+  soundOn=!soundOn;
+
+  if(soundOn){
+    music.play().catch(()=>{});
+    soundBtn.textContent="🔊";
+  }else{
+    music.pause();
+    soundBtn.textContent="🔇";
+  }
+}
+
+/* VARIABLES */
+let size=10;
+let minesCount=15;
+let difficulty="medium";
+
+let cells=[];
+
+let flags=0;
+let timer=0;
+let timerInterval=null;
+let attempts=0;
+let clicks=0;
+
+let gameOver=false;
+
+/* TIMER */
+function startTimer(){
+
+  clearInterval(timerInterval);
+
+  timer=0;
+
+  timeHUD.textContent=timer;
+
+  timerInterval=setInterval(()=>{
+
+    if(gameOver) return;
+
+    timer++;
+
+    timeHUD.textContent=timer;
+
+  },1000);
+}
+
+function stopTimer(){
+  clearInterval(timerInterval);
+}
+
+/* START */
+function startGame(){
+
+  menu.style.display="none";
+  game.style.display="flex";
+
+  gameOver=false;
+
+  if(soundOn){
+    music.play().catch(()=>{});
+  }
+
+  createBoard();
+  startTimer();
+}
+
+/* DIFICULTAD */
+function setDiff(level,btn){
+
+  difficulty=level;
+
+  document.querySelectorAll(".diff-btn")
+  .forEach(b=>b.classList.remove("active"));
+
+  btn.classList.add("active");
+}
+
+function setDifficulty(){
+
+  if(difficulty==="easy"){
+    size=8;
+    minesCount=10;
+  }
+  else if(difficulty==="medium"){
+    size=10;
+    minesCount=15;
+  }
+  else{
+    size=14;
+    minesCount=30;
+  }
+
+  grid.style.gridTemplateColumns=
+  `repeat(${size},1fr)`;
+}
+
+/* TABLERO */
+function createBoard(){
+
+  setDifficulty();
+
+  grid.innerHTML="";
+  cells=[];
+
+  flags=0;
+  attempts=0;
+  clicks=0;
+
+  flagsHUD.textContent=0;
+  attemptsHUD.textContent=0;
+  clicksHUD.textContent=0;
+
+  for(let i=0;i<size*size;i++){
+
+    const div=document.createElement("div");
+
+    div.className="cell";
+
+    grid.appendChild(div);
+
+    cells[i]={
+      el:div,
+      mine:false,
+      count:0,
+      revealed:false,
+      flagged:false
+    };
+
+    /* CLICK NORMAL */
+    div.addEventListener("click",()=>{
+
+      if(gameOver) return;
+
+      clicks++;
+      clicksHUD.textContent=clicks;
+
+      clickCell(i);
+    });
+
+    /* MANTENER PRESIONADO */
+    let pressTimer;
+
+    div.addEventListener("touchstart",(e)=>{
+
+      if(gameOver) return;
+
+      pressTimer=setTimeout(()=>{
+
+        toggleFlag(i);
+
+        navigator.vibrate?.(100);
+
+      },500);
+
+    });
+
+    div.addEventListener("touchend",()=>{
+      clearTimeout(pressTimer);
+    });
+
+    div.oncontextmenu=(e)=>{
+      e.preventDefault();
+      toggleFlag(i);
+    };
+  }
+
+  placeMines();
+  calculateNumbers();
+
+  minesHUD.textContent=
+  minesCount+" / "+minesCount;
+}
+
+/* MINAS */
+function placeMines(){
+
+  let placed=0;
+
+  while(placed<minesCount){
+
+    let i=Math.floor(
+      Math.random()*cells.length
+    );
+
+    if(!cells[i].mine){
+
+      cells[i].mine=true;
+      placed++;
+    }
+  }
+}
+
+/* NUMEROS */
+function calculateNumbers(){
+
+  for(let i=0;i<cells.length;i++){
+
+    if(cells[i].mine) continue;
+
+    let n=getNeighbors(i)
+    .filter(x=>cells[x].mine).length;
+
+    cells[i].count=n;
+  }
+}
+
+function getNeighbors(i){
+
+  let x=i%size;
+  let y=Math.floor(i/size);
+
+  let res=[];
+
+  for(let dx=-1;dx<=1;dx++){
+
+    for(let dy=-1;dy<=1;dy++){
+
+      if(dx===0&&dy===0) continue;
+
+      let nx=x+dx;
+      let ny=y+dy;
+
+      if(nx>=0&&ny>=0&&nx<size&&ny<size){
+        res.push(ny*size+nx);
+      }
+    }
+  }
+
+  return res;
+}
+
+/* CLICK */
+function clickCell(i){
+
+  let c=cells[i];
+
+  if(c.revealed || c.flagged || gameOver) return;
+
+  attempts++;
+  attemptsHUD.textContent=attempts;
+
+  c.revealed=true;
+
+  c.el.classList.add("revealed");
+
+  if(c.mine){
+
+    gameOver=true;
+
+    stopTimer();
+
+    c.el.classList.add("mine");
+    c.el.textContent="☣";
+
+    if(soundOn){
+
+      explosionSound.currentTime=0;
+      loseSound.currentTime=0;
+
+      explosionSound.play().catch(()=>{});
+
+      setTimeout(()=>{
+        loseSound.play().catch(()=>{});
+      },500);
+    }
+
+    revealAllMines();
+
+    setTimeout(()=>{
+
+      showEnd(
+        "☣ MISIÓN FALLIDA",
+        "#ff00ff",
+        "lose"
+      );
+
+    },3000);
+
+    return;
+  }
+
+  if(c.count>0){
+
+    c.el.textContent=c.count;
+
+  }else{
+
+    getNeighbors(i).forEach(n=>{
+
+      if(!cells[n].revealed){
+        clickCell(n);
+      }
+
+    });
+  }
+
+  checkWin();
+}
+
+/* BANDERAS */
+function toggleFlag(i){
+
+  let c=cells[i];
+
+  if(c.revealed || gameOver) return;
+
+  c.flagged=!c.flagged;
+
+  if(c.flagged){
+
+    c.el.textContent="🚩";
+    flags++;
+
+  }else{
+
+    c.el.textContent="";
+    flags--;
+  }
+
+  flagsHUD.textContent=flags;
+}
+
+/* REVELAR MINAS */
+function revealAllMines(){
+
+  cells.forEach(c=>{
+
+    if(c.mine){
+
+      c.el.classList.add("mine");
+
+      c.el.textContent="☣";
+
+      c.el.style.animation=
+      "virusGlow 1s infinite alternate";
+    }
+  });
+}
+
+/* GANAR */
+function checkWin(){
+
+  let totalSafe=
+  size*size-minesCount;
+
+  let revealedSafe=
+  cells.filter(c=>
+    c.revealed && !c.mine
+  ).length;
+
+  if(revealedSafe===totalSafe){
+
+    gameOver=true;
+
+    stopTimer();
+
+    if(soundOn){
+
+      winSound.currentTime=0;
+
+      winSound.play().catch(()=>{});
+    }
+
+    setTimeout(()=>{
+
+      showEnd(
+        "🧬 MISIÓN COMPLETADA",
+        "#bb66ff",
+        "win"
+      );
+
+    },1000);
+  }
+}
+
+/* FINAL */
+function showEnd(text,color,type){
+
+  const div=document.createElement("div");
+
+  const anim=
+  type==="win"
+  ?"winPop"
+  :"losePop";
+
+  div.style.position="fixed";
+  div.style.inset="0";
+  div.style.background="rgba(0,0,0,0.92)";
+  div.style.display="flex";
+  div.style.justifyContent="center";
+  div.style.alignItems="center";
+  div.style.zIndex="999";
+
+  div.innerHTML=`
+
+    <div style="
+      background:
+      linear-gradient(180deg,#1b1025,#08030f);
+
+      padding:35px;
+      border-radius:18px;
+      text-align:center;
+
+      animation:${anim} 0.6s;
+
+      border:1px solid #8000ff;
+
+      box-shadow:
+      0 0 30px ${color};
+
+      width:90%;
+      max-width:320px;
+    ">
+
+      <h1 style="
+        color:${color};
+        text-shadow:0 0 18px ${color};
+        margin-bottom:20px;
+        font-size:28px;
+      ">
+        ${text}
+      </h1>
+
+      <button onclick="location.reload()">
+         REINICIAR
+      </button>
+
+    </div>
+  `;
+
+  document.body.appendChild(div);
+}
+
+</script>
+
+</body>
+</html>
